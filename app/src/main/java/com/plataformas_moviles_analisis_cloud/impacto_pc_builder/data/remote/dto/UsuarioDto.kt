@@ -33,3 +33,13 @@ data class InsertarUsuarioDto(
     val moneda: String = "USD",
     val tema: String = "Sistema"
 )
+
+fun Usuario.toDto() = UsuarioDto(
+    idUsuario = id,
+    nombre = nombre,
+    correo = correo,
+    password = password,
+    direccion = direccion,
+    moneda = moneda,
+    tema = tema
+)

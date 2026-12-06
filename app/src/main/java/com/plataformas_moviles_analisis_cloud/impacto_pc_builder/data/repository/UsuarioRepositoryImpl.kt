@@ -3,7 +3,9 @@ package com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.repositor
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.model.Usuario
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.repository.UsuarioRepository
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.remote.api.UsuarioApiService
-import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.remote.dto.InsertarUsuarioDto
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.remote.dto.UsuarioDto
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.remote.dto.extraerListaAws
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.remote.dto.toDto
 import javax.inject.Inject
 
 class UsuarioRepositoryImpl @Inject constructor(
@@ -11,37 +13,25 @@ class UsuarioRepositoryImpl @Inject constructor(
 ) : UsuarioRepository {
 
     override suspend fun getUsuarios(): Result<List<Usuario>> = runCatching {
-        val response = api.getUsuarios()
-        if (response.success) {
-            response.data.items.map { it.toDomain() }
-        } else {
-            throw Exception("Error al consultar usuarios")
-        }
+        val resp = api.getUsuarios()
+        if (!resp.success) throw Exception(resp.message ?: "Error al obtener usuarios")
+        resp.data.extraerListaAws<UsuarioDto>().map { it.toDomain() }
     }
 
     override suspend fun registrarUsuario(usuario: Usuario): Result<Usuario> = runCatching {
-        val dto = InsertarUsuarioDto(
-            nombre = usuario.nombre,
-            correo = usuario.correo,
-            password = usuario.password,
-            direccion = usuario.direccion.ifBlank { "Av. Primavera 2390, Lima" },
-            moneda = usuario.moneda,
-            tema = usuario.tema
-        )
-        val response = api.insertarUsuario(dto)
-        if (response.success) response.data.toDomain() else throw Exception("No se pudo registrar el usuario")
+        val resp = api.registrarUsuario(usuario.toDto())
+        if (!resp.success) throw Exception(resp.message ?: "Error al registrar usuario")
+        resp.data?.toDomain() ?: usuario
     }
 
     override suspend fun actualizarUsuario(id: String, usuario: Usuario): Result<Usuario> = runCatching {
-        val dto = InsertarUsuarioDto(
-            nombre = usuario.nombre,
-            correo = usuario.correo,
-            password = usuario.password,
-            direccion = usuario.direccion,
-            moneda = usuario.moneda,
-            tema = usuario.tema
-        )
-        val response = api.actualizarUsuario(id, dto)
-        if (response.success) response.data.toDomain() else throw Exception("No se pudo actualizar el usuario")
+        val resp = api.actualizarUsuario(id, usuario.toDto())
+        if (!resp.success) throw Exception(resp.message ?: "Error al actualizar usuario")
+        resp.data?.toDomain() ?: usuario
+    }
+
+    override suspend fun eliminarUsuario(id: String): Result<Unit> = runCatching {
+        val resp = api.eliminarUsuario(id)
+        if (!resp.isSuccessful) throw Exception("Error HTTP ${resp.code()} al eliminar usuario")
     }
 }

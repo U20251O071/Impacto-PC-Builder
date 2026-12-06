@@ -39,6 +39,23 @@ data class ComponenteDto(
     }
 }
 
+fun Componente.toDto() = ComponenteDto(
+    idComponente = id,
+    nombre = nombre,
+    categoria = categoria,
+    marca = marca,
+    especificacion = especificacion,
+    precio = precio,
+    stock = stock,
+    imagenUrl = imagenUrl,
+    socket = socket,
+    tipoRam = tipoRam,
+    formato = formato,
+    consumoWatts = consumoWatts,
+    potenciaWatts = potenciaWatts,
+    largoMm = largoMm
+)
+
 data class InsertarComponenteDto(
     val nombre: String,
     val categoria: String,

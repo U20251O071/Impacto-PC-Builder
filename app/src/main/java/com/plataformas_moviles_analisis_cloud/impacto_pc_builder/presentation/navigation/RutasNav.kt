@@ -13,4 +13,6 @@ sealed class RutasNav(val ruta: String) {
     object FinalizarCompra : RutasNav("finalizar_compra")
     object Perfil : RutasNav("perfil")
     object Ajustes : RutasNav("ajustes")
+    object Splash : RutasNav("splash")
+    object Admin : RutasNav("admin")
 }

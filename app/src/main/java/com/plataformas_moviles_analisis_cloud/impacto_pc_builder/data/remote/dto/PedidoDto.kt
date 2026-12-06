@@ -33,6 +33,20 @@ data class PedidoDto(
     }
 }
 
+fun Pedido.toDto() = PedidoDto(
+    idPedido = id,
+    idUsuario = idUsuario,
+    items = items,
+    subtotal = subtotal,
+    costoEnvio = costoEnvio,
+    total = total,
+    metodoEntrega = metodoEntrega,
+    direccion = direccion,
+    metodoPago = metodoPago,
+    estado = estado,
+    fecha = fecha
+)
+
 data class InsertarPedidoDto(
     @SerializedName("id_usuario") val idUsuario: String,
     val direccion: String,
@@ -44,3 +58,4 @@ data class InsertarPedidoDto(
     val total: Double,
     val estado: String = "Confirmado"
 )
+

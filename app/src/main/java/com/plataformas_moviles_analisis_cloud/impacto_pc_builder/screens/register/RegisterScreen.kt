@@ -1,6 +1,5 @@
 package com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.register
 
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +23,7 @@ fun RegisterScreen(
     onLogin: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var registrarConTelefono by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -51,11 +51,40 @@ fun RegisterScreen(
                 onValueChange = viewModel::onNombreChange
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !registrarConTelefono,
+                    onClick = {
+                        registrarConTelefono = false
+                        viewModel.onCorreoChange("")
+                    },
+                    label = { Text("Usar correo") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Negro,
+                        selectedLabelColor = Color.White
+                    )
+                )
+                FilterChip(
+                    selected = registrarConTelefono,
+                    onClick = {
+                        registrarConTelefono = true
+                        viewModel.onCorreoChange("")
+                    },
+                    label = { Text("Usar teléfono") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Negro,
+                        selectedLabelColor = Color.White
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             CampoTexto(
-                titulo = "Correo electrónico",
-                placeholder = "nombre@correo.com",
+                titulo = if (registrarConTelefono) "Número de teléfono" else "Correo electrónico",
+                placeholder = if (registrarConTelefono) "+51 987 654 321" else "nombre@correo.com",
                 valor = uiState.correo,
                 onValueChange = viewModel::onCorreoChange
             )

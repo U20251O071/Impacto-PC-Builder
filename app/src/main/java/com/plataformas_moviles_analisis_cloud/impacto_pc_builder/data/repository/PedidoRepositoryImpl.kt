@@ -3,7 +3,9 @@ package com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.repositor
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.model.Pedido
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.repository.PedidoRepository
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.remote.api.PedidoApiService
-import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.remote.dto.InsertarPedidoDto
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.remote.dto.PedidoDto
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.remote.dto.extraerListaAws
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.remote.dto.toDto
 import javax.inject.Inject
 
 class PedidoRepositoryImpl @Inject constructor(
@@ -11,27 +13,20 @@ class PedidoRepositoryImpl @Inject constructor(
 ) : PedidoRepository {
 
     override suspend fun getPedidos(): Result<List<Pedido>> = runCatching {
-        val response = api.getPedidos()
-        if (response.success) {
-            response.data.items.map { it.toDomain() }
-        } else {
-            throw Exception("Error al obtener pedidos")
-        }
+        val resp = api.getPedidos()
+        if (!resp.success) throw Exception(resp.message ?: "Error al obtener pedidos")
+        resp.data.extraerListaAws<PedidoDto>().map { it.toDomain() }
     }
 
     override suspend fun insertarPedido(pedido: Pedido): Result<Pedido> = runCatching {
-        val dto = InsertarPedidoDto(
-            idUsuario = pedido.idUsuario,
-            direccion = pedido.direccion,
-            metodoEntrega = pedido.metodoEntrega,
-            metodoPago = pedido.metodoPago,
-            items = pedido.items,
-            subtotal = pedido.subtotal,
-            costoEnvio = pedido.costoEnvio,
-            total = pedido.total,
-            estado = pedido.estado
-        )
-        val response = api.insertarPedido(dto)
-        if (response.success) response.data.toDomain() else throw Exception("No se pudo registrar el pedido")
+        val resp = api.insertarPedido(pedido.toDto())
+        if (!resp.success) throw Exception(resp.message ?: "Error al registrar pedido")
+        resp.data?.toDomain() ?: pedido
+    }
+
+    override suspend fun actualizarPedido(id: String, pedido: Pedido): Result<Pedido> = runCatching {
+        val resp = api.actualizarPedido(id, pedido.toDto())
+        if (!resp.success) throw Exception(resp.message ?: "Error al actualizar pedido")
+        resp.data?.toDomain() ?: pedido
     }
 }

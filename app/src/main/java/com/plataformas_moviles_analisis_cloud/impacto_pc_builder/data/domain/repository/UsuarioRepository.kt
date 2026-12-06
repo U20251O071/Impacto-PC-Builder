@@ -6,4 +6,5 @@ interface UsuarioRepository {
     suspend fun getUsuarios(): Result<List<Usuario>>
     suspend fun registrarUsuario(usuario: Usuario): Result<Usuario>
     suspend fun actualizarUsuario(id: String, usuario: Usuario): Result<Usuario>
+    suspend fun eliminarUsuario(id: String): Result<Unit>
 }

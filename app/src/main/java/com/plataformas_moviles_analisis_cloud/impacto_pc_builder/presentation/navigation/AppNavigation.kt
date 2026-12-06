@@ -6,13 +6,17 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.presentation.event.UiEvent
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.presentation.event.UiEventBus
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.admin.AdminScreen
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.ajustes.AjustesScreen
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.bienvenida.BienvenidaScreen
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.carrito.CarritoScreen
@@ -23,11 +27,17 @@ import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.compati
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.ensamble.EnsambleScreen
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.home.HomeScreen
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.login.LoginScreen
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.login.LoginViewModel
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.perfil.PerfilScreen
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.register.RegisterScreen
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.splash.SplashScreen
 
 @Composable
-fun AppNavigation(eventBus: UiEventBus) {
+fun AppNavigation(
+    eventBus: UiEventBus,
+    estaLogueado: Boolean = false,
+    esAdmin: Boolean = false
+) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -46,9 +56,26 @@ fun AppNavigation(eventBus: UiEventBus) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = RutasNav.Bienvenida.ruta,
+            startDestination = RutasNav.Splash.ruta,
             modifier = Modifier.padding(innerPadding)
         ) {
+            composable(RutasNav.Splash.ruta) {
+                SplashScreen(
+                    estaLogueado = estaLogueado,
+                    onNavigateToHome = {
+                        val destino = if (esAdmin) RutasNav.Admin.ruta else RutasNav.Home.ruta
+                        navController.navigate(destino) {
+                            popUpTo(RutasNav.Splash.ruta) { inclusive = true }
+                        }
+                    },
+                    onNavigateToBienvenida = {
+                        navController.navigate(RutasNav.Bienvenida.ruta) {
+                            popUpTo(RutasNav.Splash.ruta) { inclusive = true }
+                        }
+                    }
+                )
+            }
+
             composable(RutasNav.Bienvenida.ruta) {
                 BienvenidaScreen(
                     onComenzar = {
@@ -61,8 +88,9 @@ fun AppNavigation(eventBus: UiEventBus) {
 
             composable(RutasNav.Login.ruta) {
                 LoginScreen(
-                    onLogin = {
-                        navController.navigate(RutasNav.Home.ruta) {
+                    onLogin = { esCuentaAdmin ->
+                        val destino = if (esCuentaAdmin) RutasNav.Admin.ruta else RutasNav.Home.ruta
+                        navController.navigate(destino) {
                             popUpTo(RutasNav.Login.ruta) { inclusive = true }
                         }
                     },
@@ -81,6 +109,16 @@ fun AppNavigation(eventBus: UiEventBus) {
                     },
                     onLogin = {
                         navController.popBackStack()
+                    }
+                )
+            }
+
+            composable(RutasNav.Admin.ruta) {
+                AdminScreen(
+                    onLogout = {
+                        navController.navigate(RutasNav.Login.ruta) {
+                            popUpTo(0) { inclusive = true }
+                        }
                     }
                 )
             }

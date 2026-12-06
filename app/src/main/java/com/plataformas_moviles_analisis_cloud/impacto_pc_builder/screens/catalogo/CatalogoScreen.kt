@@ -19,10 +19,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.R
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.common.*
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.model.Componente
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.home.MenuInferior
@@ -41,7 +46,8 @@ fun CatalogoScreen(
         val matchCat = uiState.categoriaActiva == "TODAS" || comp.categoria.equals(uiState.categoriaActiva, true)
         val matchText = uiState.busqueda.isBlank() ||
                 comp.nombre.contains(uiState.busqueda, ignoreCase = true) ||
-                comp.marca.contains(uiState.busqueda, ignoreCase = true)
+                comp.marca.contains(uiState.busqueda, ignoreCase = true) ||
+                comp.especificacion.contains(uiState.busqueda, ignoreCase = true)
         val matchCompat = !uiState.soloCompatibles || viewModel.esCompatibleConEnsamble(comp)
         matchCat && matchText && matchCompat
     }
@@ -64,19 +70,31 @@ fun CatalogoScreen(
                 .padding(padding)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            Text(
-                text = "Catálogo de piezas",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Black,
-                color = Negro
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = "Catálogo",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Negro
+                )
+                Text(
+                    text = "${listaFiltrada.size} piezas",
+                    fontSize = 13.sp,
+                    color = Gris,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             TextField(
                 value = uiState.busqueda,
                 onValueChange = viewModel::onBusquedaChange,
-                placeholder = { Text("Buscar procesador, gráfica, RAM...", color = Gris) },
+                placeholder = { Text("Buscar DDR4, DDR5, RTX, Ryzen...", color = Gris) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Buscar", tint = Gris) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -111,7 +129,7 @@ fun CatalogoScreen(
                         Text(
                             text = cat,
                             color = if (activo) Color.White else Negro,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -121,12 +139,12 @@ fun CatalogoScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Mostrar solo compatibles con mi ensamble",
+                    text = "Solo compatibles con mi ensamble",
                     fontSize = 13.sp,
                     color = Gris
                 )
@@ -174,84 +192,150 @@ private fun ComponenteCatalogoCard(
     onAgregarEnsamble: () -> Unit,
     onAgregarCarrito: () -> Unit
 ) {
+    val fallbackDrawable = when (componente.categoria.uppercase()) {
+        "MOTHERBOARD" -> R.drawable.placa_madre
+        "GPU" -> R.drawable.tarjeta_grafica
+        "CASE" -> R.drawable.pc_oficina
+        else -> R.drawable.pc_gamer
+    }
+
+    val badgeTecnico = listOfNotNull(
+        componente.socket.takeIf { it.isNotBlank() },
+        componente.tipoRam.takeIf { it.isNotBlank() },
+        componente.formato.takeIf { it.isNotBlank() },
+        componente.potenciaWatts.takeIf { it > 0 }?.let { "${it}W" },
+        componente.consumoWatts.takeIf { it > 0 }?.let { "TDP ${it}W" }
+    ).joinToString(" • ")
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Blanco)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${componente.categoria} • ${componente.marca}",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Gris
-                )
-                if (compatible) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Compatible",
-                            tint = Color(0xFF1E7E34),
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Compatible", fontSize = 11.sp, color = Color(0xFF1E7E34), fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AsyncImage(
+                model = componente.imagenUrl,
+                contentDescription = componente.nombre,
+                placeholder = painterResource(fallbackDrawable),
+                error = painterResource(fallbackDrawable),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(92.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White)
+                    .padding(6.dp)
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${componente.categoria} • ${componente.marca}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Gris
+                    )
+                    if (compatible) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = "Compatible",
+                                tint = Color(0xFF1E7E34),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "Compatible",
+                                fontSize = 11.sp,
+                                color = Color(0xFF1E7E34),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
 
-            Text(
-                text = componente.nombre,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = Negro
-            )
-
-            Text(
-                text = componente.especificacion,
-                fontSize = 13.sp,
-                color = Gris
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
                 Text(
-                    text = "$${String.format("%.2f", componente.precio)}",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Negro
+                    text = componente.nombre,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Negro,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = onAgregarCarrito,
-                        shape = RoundedCornerShape(20.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Outlined.ShoppingBag, contentDescription = "Carrito", modifier = Modifier.size(16.dp), tint = Negro)
-                    }
+                Text(
+                    text = componente.especificacion,
+                    fontSize = 12.sp,
+                    color = Gris,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-                    Button(
-                        onClick = onAgregarEnsamble,
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Negro),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "Armar", modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Añadir", fontSize = 13.sp)
+                if (badgeTecnico.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = badgeTecnico,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Negro,
+                        modifier = Modifier
+                            .background(Fondo, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "$${String.format("%.2f", componente.precio)}",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Negro
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = onAgregarCarrito,
+                            shape = RoundedCornerShape(20.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.height(34.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.ShoppingBag,
+                                contentDescription = "Carrito",
+                                modifier = Modifier.size(15.dp),
+                                tint = Negro
+                            )
+                        }
+
+                        Button(
+                            onClick = onAgregarEnsamble,
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Negro),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.height(34.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Armar", modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Añadir", fontSize = 12.sp)
+                        }
                     }
                 }
             }
