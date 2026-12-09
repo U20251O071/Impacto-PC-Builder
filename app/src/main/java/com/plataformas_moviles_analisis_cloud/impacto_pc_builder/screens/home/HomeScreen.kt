@@ -291,19 +291,25 @@ private fun ModalDetalleEnsambleDestacado(
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp)
         ) {
-            // Imagen principal del ensamble
-            AsyncImage(
-                model = imagenBannerUrl.ifBlank { R.drawable.pc_gamer },
-                contentDescription = "Neon Overkill",
-                placeholder = painterResource(R.drawable.pc_gamer),
-                error = painterResource(R.drawable.pc_gamer),
-                contentScale = ContentScale.Crop,
+            // Imagen principal del ensamble (proporcional sin zoom)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(185.dp)
+                    .aspectRatio(16f / 9f)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Blanco)
-            )
+                    .background(Color.White)
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                AsyncImage(
+                    model = imagenBannerUrl.ifBlank { R.drawable.pc_gamer },
+                    contentDescription = "Neon Overkill",
+                    placeholder = painterResource(R.drawable.pc_gamer),
+                    error = painterResource(R.drawable.pc_gamer),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -369,17 +375,23 @@ private fun ModalDetalleEnsambleDestacado(
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AsyncImage(
-                            model = pieza.imagenUrl.ifBlank { pieza.imagenRes },
-                            contentDescription = pieza.nombre,
-                            placeholder = painterResource(pieza.imagenRes),
-                            error = painterResource(pieza.imagenRes),
-                            contentScale = ContentScale.Crop,
+                        Box(
                             modifier = Modifier
-                                .size(58.dp)
+                                .size(64.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Fondo)
-                        )
+                                .background(Color.White)
+                                .padding(6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AsyncImage(
+                                model = pieza.imagenUrl.ifBlank { pieza.imagenRes },
+                                contentDescription = pieza.nombre,
+                                placeholder = painterResource(pieza.imagenRes),
+                                error = painterResource(pieza.imagenRes),
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
 
                         Spacer(modifier = Modifier.width(12.dp))
 
