@@ -19,14 +19,18 @@ import androidx.lifecycle.ViewModel
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.common.*
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.model.Componente
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.session.BuilderStateManager
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.session.SessionManager
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.home.MenuInferior
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
 class CarritoViewModel @Inject constructor(
-    val builderStateManager: BuilderStateManager
-) : ViewModel()
+    val builderStateManager: BuilderStateManager,
+    sessionManager: SessionManager
+) : ViewModel() {
+    val moneda = sessionManager.monedaActual
+}
 
 @Composable
 fun CarritoScreen(
@@ -37,6 +41,7 @@ fun CarritoScreen(
     onNavigateToCheckout: () -> Unit = {}
 ) {
     val itemsCarrito: List<Componente> by viewModel.builderStateManager.carrito.collectAsState()
+    val moneda = LocalMoneda.current
     val subtotal = itemsCarrito.sumOf { it.precio }
 
     Scaffold(
@@ -88,7 +93,7 @@ fun CarritoScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(comp.categoria, fontSize = 11.sp, color = Gris, fontWeight = FontWeight.Bold)
                                     Text(comp.nombre, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Negro)
-                                    Text("$${String.format("%.2f", comp.precio)}", fontSize = 14.sp, color = Negro)
+                                    Text(comp.precio.formatearMoneda(moneda), fontSize = 14.sp, color = Negro)
                                 }
                                 IconButton(onClick = { viewModel.builderStateManager.quitarDelCarrito(index) }) {
                                     Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar", tint = Gris)
@@ -108,7 +113,7 @@ fun CarritoScreen(
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Subtotal (${itemsCarrito.size} productos)", color = Gris)
-                            Text("$${String.format("%.2f", subtotal)}", fontWeight = FontWeight.Black, fontSize = 18.sp, color = Negro)
+                            Text(subtotal.formatearMoneda(moneda), fontWeight = FontWeight.Black, fontSize = 18.sp, color = Negro)
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         BotonPrincipal(texto = "Continuar compra", onClick = onNavigateToCheckout)

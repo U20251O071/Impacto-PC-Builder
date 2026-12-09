@@ -6,6 +6,7 @@ import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.mod
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.repository.ComponenteRepository
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.session.BuilderStateManager
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.session.CategoriaSlot
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.session.SessionManager
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.presentation.event.UiEvent
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.presentation.event.UiEventBus
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,11 +20,13 @@ import javax.inject.Inject
 class CatalogoViewModel @Inject constructor(
     private val componenteRepository: ComponenteRepository,
     private val builderStateManager: BuilderStateManager,
+    sessionManager: SessionManager,
     private val eventBus: UiEventBus
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CatalogoUiState())
     val uiState = _uiState.asStateFlow()
+    val moneda = sessionManager.monedaActual
 
     init {
         viewModelScope.launch {
@@ -47,8 +50,10 @@ class CatalogoViewModel @Inject constructor(
                                 comp.copy(imagenUrl = imagenUnicaPorModelo(comp, idx))
                             } else comp
                         }
-                        val idsRemotos = remotosConFoto.map { it.id }.toSet()
-                        remotosConFoto + componentesCatalogoCompleto().filterNot { it.id in idsRemotos }
+                        val nombresRemotos = remotosConFoto.map { it.nombre.trim().lowercase() }.toSet()
+                        remotosConFoto + componentesCatalogoCompleto().filterNot {
+                            it.nombre.trim().lowercase() in nombresRemotos
+                        }
                     }
                     _uiState.update { it.copy(componentes = combinados, isLoading = false) }
                 }
@@ -69,6 +74,12 @@ class CatalogoViewModel @Inject constructor(
         _uiState.update { it.copy(soloCompatibles = value) }
 
     fun seleccionarParaEnsamble(componente: Componente, onDone: () -> Unit) {
+        if (componente.stock <= 0) {
+            viewModelScope.launch {
+                eventBus.sendEvent(UiEvent.MostrarMensaje("Producto agotado sin stock disponible"))
+            }
+            return
+        }
         builderStateManager.asignarComponente(componente)
         viewModelScope.launch {
             eventBus.sendEvent(UiEvent.MostrarMensaje("${componente.nombre} añadido al ensamble"))
@@ -77,6 +88,12 @@ class CatalogoViewModel @Inject constructor(
     }
 
     fun agregarAlCarrito(componente: Componente) {
+        if (componente.stock <= 0) {
+            viewModelScope.launch {
+                eventBus.sendEvent(UiEvent.MostrarMensaje("Producto agotado sin stock disponible"))
+            }
+            return
+        }
         builderStateManager.agregarAlCarrito(componente)
         viewModelScope.launch {
             eventBus.sendEvent(UiEvent.MostrarMensaje("Agregado al carrito"))
@@ -88,17 +105,9 @@ class CatalogoViewModel @Inject constructor(
         val cpu = slots[CategoriaSlot.CPU]
         val mobo = slots[CategoriaSlot.MOTHERBOARD]
         return when (comp.categoria.uppercase()) {
-            "MOTHERBOARD" -> cpu == null || cpu.socket.isBlank() || comp.socket.equals(
-                cpu.socket,
-                true
-            )
-
+            "MOTHERBOARD" -> cpu == null || cpu.socket.isBlank() || comp.socket.equals(cpu.socket, true)
             "CPU" -> mobo == null || mobo.socket.isBlank() || comp.socket.equals(mobo.socket, true)
-            "RAM" -> mobo == null || mobo.tipoRam.isBlank() || comp.tipoRam.equals(
-                mobo.tipoRam,
-                true
-            )
-
+            "RAM" -> mobo == null || mobo.tipoRam.isBlank() || comp.tipoRam.equals(mobo.tipoRam, true)
             else -> true
         }
     }
@@ -112,7 +121,6 @@ class CatalogoViewModel @Inject constructor(
             "https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=400&q=80"
         }
     }
-
     private fun componentesCatalogoCompleto(): List<Componente> = listOf(
         // --- PROCESADORES (CPU) ---
         Componente(

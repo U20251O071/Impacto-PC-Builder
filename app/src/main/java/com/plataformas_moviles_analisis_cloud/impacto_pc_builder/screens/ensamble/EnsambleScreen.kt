@@ -110,12 +110,12 @@ fun EnsambleScreen(
                     Column {
                         Text(
                             text = "${uiState.slots.size} de 8 piezas • ${uiState.consumoTotalWatts}W est.",
-                            color = Color(0xFFB8BEC7),
+                            color = Fondo.copy(alpha = 0.75f),
                             fontSize = 12.sp
                         )
                         Text(
-                            text = "$${String.format("%.2f", uiState.precioTotal)}",
-                            color = Color.White,
+                            text = uiState.precioTotal.enMonedaActual(),
+                            color = Fondo,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Black
                         )
@@ -182,7 +182,7 @@ fun EnsambleScreen(
                             )
                             if (componente != null) {
                                 Text(
-                                    text = "$${String.format("%.2f", componente.precio)}",
+                                    text = componente.precio.enMonedaActual(),
                                     fontSize = 13.sp,
                                     color = Negro,
                                     fontWeight = FontWeight.SemiBold

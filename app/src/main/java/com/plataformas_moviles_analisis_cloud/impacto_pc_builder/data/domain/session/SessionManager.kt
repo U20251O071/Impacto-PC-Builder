@@ -18,6 +18,20 @@ class SessionManager @Inject constructor(
     private val _usuarioActual = MutableStateFlow<Usuario?>(cargarUsuarioGuardado())
     val usuarioActual: StateFlow<Usuario?> = _usuarioActual.asStateFlow()
 
+    private val _monedaActual = MutableStateFlow(
+        _usuarioActual.value?.moneda?.ifBlank { "USD" }
+            ?: prefs.getString("moneda", "USD")
+            ?: "USD"
+    )
+    val monedaActual: StateFlow<String> = _monedaActual.asStateFlow()
+
+    private val _temaActual = MutableStateFlow(
+        _usuarioActual.value?.tema?.ifBlank { "Claro" }
+            ?: prefs.getString("tema", "Claro")
+            ?: "Claro"
+    )
+    val temaActual: StateFlow<String> = _temaActual.asStateFlow()
+
     val haySesionActiva: Boolean
         get() = _usuarioActual.value != null
 
@@ -37,25 +51,52 @@ class SessionManager @Inject constructor(
             password = prefs.getString("password", "") ?: "",
             direccion = prefs.getString("direccion", "Av. Primavera 2390, Lima") ?: "Av. Primavera 2390, Lima",
             moneda = prefs.getString("moneda", "USD") ?: "USD",
-            tema = prefs.getString("tema", "Sistema") ?: "Sistema"
+            tema = prefs.getString("tema", "Claro") ?: "Claro"
         )
     }
 
     fun iniciarSesion(usuario: Usuario) {
+        val monedaFinal = usuario.moneda.ifBlank { "USD" }
+        val temaFinal = usuario.tema.ifBlank { "Claro" }
+
         prefs.edit()
             .putString("id", usuario.id)
             .putString("nombre", usuario.nombre)
             .putString("correo", usuario.correo)
             .putString("password", usuario.password)
             .putString("direccion", usuario.direccion)
-            .putString("moneda", usuario.moneda)
-            .putString("tema", usuario.tema)
+            .putString("moneda", monedaFinal)
+            .putString("tema", temaFinal)
             .apply()
-        _usuarioActual.value = usuario
+
+        _usuarioActual.value = usuario.copy(moneda = monedaFinal, tema = temaFinal)
+        _monedaActual.value = monedaFinal
+        _temaActual.value = temaFinal
+    }
+
+    fun actualizarMonedaYTema(nuevaMoneda: String? = null, nuevoTema: String? = null) {
+        val actual = _usuarioActual.value
+        val monedaFinal = nuevaMoneda ?: _monedaActual.value
+        val temaFinal = nuevoTema ?: _temaActual.value
+
+        _monedaActual.value = monedaFinal
+        _temaActual.value = temaFinal
+
+        prefs.edit()
+            .putString("moneda", monedaFinal)
+            .putString("tema", temaFinal)
+            .apply()
+
+        if (actual != null) {
+            val actualizado = actual.copy(moneda = monedaFinal, tema = temaFinal)
+            iniciarSesion(actualizado)
+        }
     }
 
     fun cerrarSesion() {
         prefs.edit().clear().apply()
         _usuarioActual.value = null
+        _monedaActual.value = "USD"
+        _temaActual.value = "Claro"
     }
 }

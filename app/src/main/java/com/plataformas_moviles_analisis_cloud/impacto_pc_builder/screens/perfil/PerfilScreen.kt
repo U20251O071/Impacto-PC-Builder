@@ -125,7 +125,7 @@ fun PerfilScreen(
                             Text(pedido.estado, color = Color(0xFF1E7E34), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         }
                         Text("${pedido.items.size} productos • ${pedido.metodoPago}", fontSize = 13.sp, color = Gris)
-                        Text("Total: $${String.format("%.2f", pedido.total)}", fontWeight = FontWeight.Black, color = Negro)
+                        Text("Total: ${pedido.total.enMonedaActual()}", fontWeight = FontWeight.Black, color = Negro)
                     }
                 }
             }

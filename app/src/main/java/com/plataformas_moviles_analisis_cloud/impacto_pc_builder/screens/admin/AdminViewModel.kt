@@ -29,6 +29,12 @@ class AdminViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(AdminUiState())
     val uiState = _uiState.asStateFlow()
+    val moneda = sessionManager.monedaActual
+
+    fun alternarMoneda() {
+        val nueva = if (moneda.value == "PEN") "USD" else "PEN"
+        sessionManager.actualizarMonedaYTema(nuevaMoneda = nueva)
+    }
 
     init {
         cargarTodo()

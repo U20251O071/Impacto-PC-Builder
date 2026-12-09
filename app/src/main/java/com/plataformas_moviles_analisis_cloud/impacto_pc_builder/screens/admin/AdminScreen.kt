@@ -40,6 +40,7 @@ fun AdminScreen(
     var componenteEditando by remember { mutableStateOf<Componente?>(null) }
     var mostrarNuevoComponente by remember { mutableStateOf(false) }
     var usuarioAEliminar by remember { mutableStateOf<Usuario?>(null) }
+    val moneda by viewModel.moneda.collectAsState()
 
     if (componenteEditando != null) {
         DialogoEditarComponente(
@@ -118,31 +119,67 @@ fun AdminScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
                     Text(
                         text = "PANEL ADMIN",
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp,
-                        color = Gris
+                        letterSpacing = 1.5.sp,
+                        color = Gris,
+                        maxLines = 1
                     )
                     Text(
                         text = "Importaciones Impacto",
-                        fontSize = 24.sp,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Black,
-                        color = Negro
+                        color = Negro,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = { viewModel.cargarTodo() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Recargar AWS", tint = Negro)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = { viewModel.alternarMoneda() },
+                        shape = RoundedCornerShape(10.dp),
+                        color = Blanco,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Gris.copy(alpha = 0.4f))
+                    ) {
+                        Text(
+                            text = if (moneda.esMonedaSoles()) "S/ PEN" else "$ USD",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            color = Negro,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                        )
                     }
-                    IconButton(onClick = { viewModel.cerrarSesionAdmin(onLogout) }) {
+                    IconButton(
+                        onClick = { viewModel.cargarTodo() },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = "Recargar AWS",
+                            tint = Negro,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { viewModel.cerrarSesionAdmin(onLogout) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Filled.Logout,
                             contentDescription = "Cerrar sesión",
-                            tint = Color(0xFFD93025)
+                            tint = Color(0xFFD93025),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -377,7 +414,7 @@ private fun ListaInventarioAdmin(
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "$${String.format("%.2f", comp.precio)}",
+                                text = comp.precio.enMonedaActual(),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Negro
@@ -560,7 +597,7 @@ private fun ListaPedidosAdmin(
                             color = Negro
                         )
                         Text(
-                            text = "$${String.format("%.2f", pedido.total)}",
+                            text = pedido.total.enMonedaActual(),
                             fontWeight = FontWeight.Black,
                             fontSize = 16.sp,
                             color = Negro
@@ -603,6 +640,7 @@ private fun DialogoEditarComponente(
 ) {
     var stockTexto by remember { mutableStateOf(componente.stock.toString()) }
     var precioTexto by remember { mutableStateOf(componente.precio.toString()) }
+    val precioPreview = precioTexto.toDoubleOrNull() ?: componente.precio
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -621,10 +659,15 @@ private fun DialogoEditarComponente(
                 OutlinedTextField(
                     value = precioTexto,
                     onValueChange = { precioTexto = it },
-                    label = { Text("Precio USD ($)") },
+                    label = { Text("Precio base en AWS (USD $)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "Equivalente en tienda: ${precioPreview.formatearMoneda("PEN")} (TC ${String.format("%.2f", TIPO_CAMBIO_USD_PEN)})",
+                    fontSize = 12.sp,
+                    color = Gris
                 )
             }
         },
@@ -673,7 +716,7 @@ private fun DialogoNuevoComponente(
                     OutlinedTextField(
                         value = precio,
                         onValueChange = { precio = it },
-                        label = { Text("Precio $") },
+                        label = { Text("Precio USD $") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)

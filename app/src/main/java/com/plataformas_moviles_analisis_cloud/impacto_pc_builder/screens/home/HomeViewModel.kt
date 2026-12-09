@@ -19,6 +19,7 @@ class HomeViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState = _uiState.asStateFlow()
+    val moneda = sessionManager.monedaActual
 
     init {
         viewModelScope.launch {

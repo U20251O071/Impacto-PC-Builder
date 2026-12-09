@@ -33,12 +33,37 @@ import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.mod
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.screens.home.MenuInferior
 
 @Composable
+
 fun CatalogoScreen(
     viewModel: CatalogoViewModel = hiltViewModel(),
     onNavigateToHome: () -> Unit = {},
     onNavigateToEnsamble: () -> Unit = {},
     onNavigateToCarrito: () -> Unit = {}
 ) {
+    val moneda by viewModel.moneda.collectAsState()
+    var componenteDetalle by remember { mutableStateOf<Componente?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.cargarComponentes()
+    }
+
+    if (componenteDetalle != null) {
+        DetalleComponenteBottomSheet(
+            componente = componenteDetalle!!,
+            moneda = moneda,
+            onDismiss = { componenteDetalle = null },
+            onAgregarEnsamble = {
+                viewModel.seleccionarParaEnsamble(componenteDetalle!!) {
+                    componenteDetalle = null
+                    onNavigateToEnsamble()
+                }
+            },
+            onAgregarCarrito = {
+                viewModel.agregarAlCarrito(componenteDetalle!!)
+                componenteDetalle = null
+            }
+        )
+    }
     val uiState by viewModel.uiState.collectAsState()
     val categorias = listOf("TODAS", "CPU", "MOTHERBOARD", "RAM", "GPU", "STORAGE", "PSU", "CASE", "COOLER")
 
@@ -186,29 +211,25 @@ fun CatalogoScreen(
 }
 
 @Composable
-private fun ComponenteCatalogoCard(
+fun ComponenteCatalogoCard(
     componente: Componente,
-    compatible: Boolean,
+    moneda: String = LocalMoneda.current,
+    compatible: Boolean = true,
+    onVerDetalle: (Componente) -> Unit = {},
     onAgregarEnsamble: () -> Unit,
     onAgregarCarrito: () -> Unit
 ) {
+    val agotado = componente.stock <= 0
     val fallbackDrawable = when (componente.categoria.uppercase()) {
         "MOTHERBOARD" -> R.drawable.placa_madre
         "GPU" -> R.drawable.tarjeta_grafica
-        "CASE" -> R.drawable.pc_oficina
         else -> R.drawable.pc_gamer
     }
 
-    val badgeTecnico = listOfNotNull(
-        componente.socket.takeIf { it.isNotBlank() },
-        componente.tipoRam.takeIf { it.isNotBlank() },
-        componente.formato.takeIf { it.isNotBlank() },
-        componente.potenciaWatts.takeIf { it > 0 }?.let { "${it}W" },
-        componente.consumoWatts.takeIf { it > 0 }?.let { "TDP ${it}W" }
-    ).joinToString(" • ")
-
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onVerDetalle(componente) },
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Blanco)
     ) {
@@ -235,9 +256,8 @@ private fun ComponenteCatalogoCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = "${componente.categoria} • ${componente.marca}",
@@ -245,100 +265,208 @@ private fun ComponenteCatalogoCard(
                         fontWeight = FontWeight.Bold,
                         color = Gris
                     )
-                    if (compatible) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = "Compatible",
-                                tint = Color(0xFF1E7E34),
-                                modifier = Modifier.size(14.dp)
+                    Text(
+                        text = if (agotado) "AGOTADO" else "Stock: ${componente.stock}",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (agotado) Color(0xFFD93025) else Color(0xFF1E7E34),
+                        modifier = Modifier
+                            .background(
+                                if (agotado) Color(0xFFFDECEA) else Color(0xFFE6F4EA),
+                                RoundedCornerShape(6.dp)
                             )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = "Compatible",
-                                fontSize = 11.sp,
-                                color = Color(0xFF1E7E34),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
                 }
-
-                Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
                     text = componente.nombre,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Negro,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = Negro
                 )
 
                 Text(
                     text = componente.especificacion,
                     fontSize = 12.sp,
                     color = Gris,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2
                 )
 
-                if (badgeTecnico.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = badgeTecnico,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Negro,
-                        modifier = Modifier
-                            .background(Fondo, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = componente.precio.formatearMoneda(moneda),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Black,
+                    color = if (agotado) Gris else Negro
+                )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "$${String.format("%.2f", componente.precio)}",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Negro
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onAgregarEnsamble,
+                        enabled = !agotado,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Negro),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Text(if (agotado) "Sin stock" else "Armar", fontSize = 12.sp)
+                    }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(
-                            onClick = onAgregarCarrito,
-                            shape = RoundedCornerShape(20.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(34.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.ShoppingBag,
-                                contentDescription = "Carrito",
-                                modifier = Modifier.size(15.dp),
-                                tint = Negro
-                            )
-                        }
-
-                        Button(
-                            onClick = onAgregarEnsamble,
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Negro),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                            modifier = Modifier.height(34.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = "Armar", modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Añadir", fontSize = 12.sp)
-                        }
+                    OutlinedButton(
+                        onClick = onAgregarCarrito,
+                        enabled = !agotado,
+                        shape = RoundedCornerShape(20.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Text("Carrito", fontSize = 12.sp, color = if (agotado) Gris else Negro)
                     }
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DetalleComponenteBottomSheet(
+    componente: Componente,
+    moneda: String,
+    onDismiss: () -> Unit,
+    onAgregarEnsamble: () -> Unit,
+    onAgregarCarrito: () -> Unit
+) {
+    val agotado = componente.stock <= 0
+    val fallbackDrawable = when (componente.categoria.uppercase()) {
+        "MOTHERBOARD" -> R.drawable.placa_madre
+        "GPU" -> R.drawable.tarjeta_grafica
+        else -> R.drawable.pc_gamer
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Blanco
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(170.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White)
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                AsyncImage(
+                    model = componente.imagenUrl,
+                    contentDescription = componente.nombre,
+                    placeholder = painterResource(fallbackDrawable),
+                    error = painterResource(fallbackDrawable),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${componente.categoria} • ${componente.marca}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Gris
+                )
+                Text(
+                    text = if (agotado) "AGOTADO" else "Disponible: ${componente.stock} uds.",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (agotado) Color(0xFFD93025) else Color(0xFF1E7E34)
+                )
+            }
+
+            Text(
+                text = componente.nombre,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Black,
+                color = Negro
+            )
+
+            Text(
+                text = componente.especificacion,
+                fontSize = 13.sp,
+                color = Gris
+            )
+
+            // Ficha técnica estructurada
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Fondo)
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Especificaciones técnicas", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Negro)
+                    if (componente.socket.isNotBlank()) FilaSpec("Socket", componente.socket)
+                    if (componente.tipoRam.isNotBlank()) FilaSpec("Tipo de Memoria", componente.tipoRam)
+                    if (componente.formato.isNotBlank()) FilaSpec("Formato", componente.formato)
+                    if (componente.consumoWatts > 0) FilaSpec("Consumo estimado", "${componente.consumoWatts} W")
+                    if (componente.potenciaWatts > 0) FilaSpec("Potencia nominal", "${componente.potenciaWatts} W")
+                    if (componente.largoMm > 0) FilaSpec("Longitud / Espacio", "${componente.largoMm} mm")
+                }
+            }
+
+            Text(
+                text = componente.precio.formatearMoneda(moneda),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Black,
+                color = Negro
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onAgregarEnsamble,
+                    enabled = !agotado,
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Negro)
+                ) {
+                    Text(if (agotado) "Agotado" else "Añadir al ensamble", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = onAgregarCarrito,
+                    enabled = !agotado,
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Text("Al carrito", color = if (agotado) Gris else Negro, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilaSpec(etiqueta: String, valor: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(etiqueta, fontSize = 12.sp, color = Gris)
+        Text(valor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Negro)
     }
 }

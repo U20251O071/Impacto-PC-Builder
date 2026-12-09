@@ -26,6 +26,7 @@ class EnsambleViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(EnsambleUiState())
     val uiState = _uiState.asStateFlow()
+    val moneda = sessionManager.monedaActual
 
     init {
         viewModelScope.launch {

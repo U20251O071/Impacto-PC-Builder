@@ -23,6 +23,7 @@ import androidx.lifecycle.viewModelScope
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.common.*
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.model.Componente
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.model.Pedido
+import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.repository.ComponenteRepository
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.repository.PedidoRepository
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.session.BuilderStateManager
 import com.plataformas_moviles_analisis_cloud.impacto_pc_builder.data.domain.session.SessionManager
@@ -36,10 +37,12 @@ import javax.inject.Inject
 class FinalizarCompraViewModel @Inject constructor(
     val builderStateManager: BuilderStateManager,
     private val pedidoRepository: PedidoRepository,
+    private val componenteRepository: ComponenteRepository,
     private val sessionManager: SessionManager,
     private val eventBus: UiEventBus
 ) : ViewModel() {
 
+    val moneda = sessionManager.monedaActual
     var isProcessing by mutableStateOf(false)
 
     fun confirmarPedido(
@@ -68,9 +71,21 @@ class FinalizarCompraViewModel @Inject constructor(
             )
             pedidoRepository.insertarPedido(pedido)
                 .onSuccess {
+                    val cantidadesPorId = items.groupingBy { it.id }.eachCount()
+                    items.distinctBy { it.id }.forEach { comp ->
+                        if (comp.id.isNotBlank()) {
+                            val comprado = cantidadesPorId[comp.id] ?: 1
+                            val nuevoStock = (comp.stock - comprado).coerceAtLeast(0)
+                            componenteRepository.actualizarComponente(
+                                comp.id,
+                                comp.copy(stock = nuevoStock)
+                            )
+                        }
+                    }
+
                     isProcessing = false
                     builderStateManager.vaciarCarrito()
-                    eventBus.sendEvent(UiEvent.MostrarMensaje("¡Pedido confirmado y guardado en AWS!"))
+                    eventBus.sendEvent(UiEvent.MostrarMensaje("¡Pedido confirmado y stock actualizado en AWS!"))
                     onSuccess()
                 }
                 .onFailure {
@@ -88,6 +103,7 @@ fun FinalizarCompraScreen(
     onCompraExitosa: () -> Unit = {}
 ) {
     val items: List<Componente> by viewModel.builderStateManager.carrito.collectAsState()
+    val moneda by viewModel.moneda.collectAsState()
     var direccion by remember { mutableStateOf("Av. Primavera 2390, Santiago de Surco, Lima") }
     var metodoEntrega by remember { mutableStateOf("Delivery") }
     var metodoPago by remember { mutableStateOf("Tarjeta") }
@@ -172,16 +188,16 @@ fun FinalizarCompraScreen(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Subtotal", color = Gris)
-                    Text("$${String.format("%.2f", subtotal)}", color = Negro)
+                    Text(subtotal.formatearMoneda(moneda), color = Negro)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Envío", color = Gris)
-                    Text("$${String.format("%.2f", envio)}", color = Negro)
+                    Text(envio.formatearMoneda(moneda), color = Negro)
                 }
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Total a pagar", fontWeight = FontWeight.Bold, color = Negro)
-                    Text("$${String.format("%.2f", total)}", fontWeight = FontWeight.Black, fontSize = 20.sp, color = Negro)
+                    Text(total.formatearMoneda(moneda), fontWeight = FontWeight.Black, fontSize = 20.sp, color = Negro)
                 }
             }
         }
